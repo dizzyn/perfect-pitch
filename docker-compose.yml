@@ -1,0 +1,39 @@
+services:
+  mysql:
+    container_name: perfect_pitch_db
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: perfect_pitch
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    container_name: perfect_pitch_app
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: mysql://root:password@mysql:3306/perfect_pitch_db
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: password
+      PORT: 3000
+    command: sh -c "corepack enable && corepack prepare pnpm@10.24.0 --activate && pnpm install && pnpm db:generate && pnpm db:migrate:deploy && pnpm prisma db seed && pnpm start"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql_data:

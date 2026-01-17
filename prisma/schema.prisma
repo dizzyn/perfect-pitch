@@ -1,0 +1,217 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------
+// 1. AUTHENTICATION MODELS (Better-Auth)
+// ------------------------------------------------------
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // 1. Manager Role: Manages organizations (Implicit M-N)
+  managedOrganizations Organization[] @relation("OrganizationManagers")
+
+  // 2. Songwriter Role: Invited to organizations (Explicit M-N)
+  songwriterMemberships OrganizationSongwriter[]
+
+  // 3. Artist Role: Added to organizations with profession (Explicit M-N)
+  artistMemberships OrganizationArtist[]
+
+  // Songwriter uploads songs
+  authoredSongs Song[]
+
+  // Manager creates pitches
+  createdPitches Pitch[]
+
+  // User can be suggested as a target artist in a pitch
+  pitchedAsArtist Pitch[] @relation("PitchTargetArtists")
+
+  sessions Session[]
+
+  accounts Account[]
+
+  invitations Invitation[] @relation("SentInvitations")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String? // hashed
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+}
+
+// ------------------------------------------------------
+// 3. INVITATION LOGIC
+// ------------------------------------------------------
+
+enum Role {
+  MANAGER
+  SONGWRITER
+  ARTIST
+}
+
+model Invitation {
+  id    String @id @default(cuid())
+  email String // not unique, for later user matching
+
+  createdAt DateTime @default(now())
+
+  // Context: Who is inviting?
+  inviterId String
+  inviter   User   @relation("SentInvitations", fields: [inviterId], references: [id])
+
+  // Context: Into which organization?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  role               Role
+  artists_profession String? // If you invite an artist, you can prescript the profession
+
+  @@unique([email, organizationId]) // Prevent duplicate invites to same org
+}
+
+model Verification {
+  id         String    @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+}
+
+// ------------------------------------------------------
+// 2. BUSINESS LOGIC MODELS 
+// ------------------------------------------------------
+
+model Organization {
+  id   String @id @default(cuid())
+  name String
+
+  // Managers: Simple list of users managing this org
+  managers User[] @relation("OrganizationManagers")
+
+  // Songwriters: Users with invitation status
+  songwriters OrganizationSongwriter[]
+
+  // Artists: Users with specific professions
+  artists OrganizationArtist[]
+
+  // Songs belong to the organization
+  songs Song[]
+
+  // Pitches created by this organization
+  pitches Pitch[] @relation("OrganizationPitches")
+
+  // This organization can be the target of a pitch (notification)
+  receivedPitches Pitch[] @relation("PitchTargetOrganizations")
+
+  invitations Invitation[]
+}
+
+// Explicit Join Table for Songwriters (stores invitation status)
+model OrganizationSongwriter {
+  id                 String  @id @default(cuid())
+  invitationAccepted Boolean @default(false)
+
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+}
+
+// Explicit Join Table for Artists (stores profession)
+model OrganizationArtist {
+  id         String @id @default(cuid())
+  profession String // e.g., "Guitarist"
+
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([userId, organizationId])
+}
+
+model Song {
+  id    String @id @default(cuid())
+  title String
+  url   String // CDN URL
+
+  // Song is uploaded by a Songwriter
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id])
+
+  // Song belongs to an Organization context
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  // Song can be pitched
+  pitches Pitch[]
+}
+
+model Pitch {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  // Metadata added by Manager
+  tags        String // Storing array as simple string or JSON for demo simplicity
+  description String
+
+  // The Song being pitched
+  songId String
+  song   Song   @relation(fields: [songId], references: [id])
+
+  // Context: Created within an Organization
+  organizationId String
+  organization   Organization @relation("OrganizationPitches", fields: [organizationId], references: [id])
+
+  // Created by a specific Manager
+  managerId String
+  manager   User   @relation(fields: [managerId], references: [id])
+
+  // Business Logic: Proposed Artists for this song
+  targetArtists User[] @relation("PitchTargetArtists")
+
+  // Business Logic: External Organizations to be notified
+  targetOrganizations Organization[] @relation("PitchTargetOrganizations")
+}
