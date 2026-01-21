@@ -23,7 +23,9 @@ import {
   ChangePasswordSchema,
   ListSongsQuerySchema,
   CreatePitchSchema,
-  EditPitchSchema
+  EditPitchSchema,
+  CreateOrganizationSchema,
+  UpdateOrganizationSchema
 } from './contract';
 import { getOpenApiDocumentation } from './docs';
 import { prisma } from './db';
@@ -1332,6 +1334,105 @@ app.get('/api/organizations', async (req, res) => {
   });
 
   res.json({ success: true, organizations });
+});
+
+// POST /api/organizations
+app.post('/api/organizations', requireAuth, validate(CreateOrganizationSchema), async (req: AuthRequest, res: Response) => {
+  const { name } = req.body;
+  const userId = req.user!.id;
+
+  // Check if organization with this name already exists
+  const existingOrg = await prisma.organization.findFirst({
+    where: { name }
+  });
+
+  if (existingOrg) {
+    return res.status(400).json({ error: 'Organization with this name already exists' });
+  }
+
+  // Create organization and assign the creating user as manager
+  const organization = await prisma.organization.create({
+    data: {
+      name,
+      managers: {
+        connect: { id: userId }
+      }
+    }
+  });
+
+  res.json({ 
+    success: true, 
+    organizationId: organization.id,
+    message: 'Organization created successfully. You have been assigned as manager.' 
+  });
+});
+
+// GET /api/organizations/:orgId
+app.get('/api/organizations/:orgId', requireAuth, async (req: AuthRequest, res: Response) => {
+  const orgId = req.params.orgId as string;
+
+  if (!await isManager(req.user!.id, orgId)) {
+    return res.status(403).json({ error: 'Forbidden - Not a manager' });
+  }
+
+  const organization = await prisma.organization.findUnique({
+    where: { id: orgId },
+    select: {
+      id: true,
+      name: true
+    }
+  });
+
+  if (!organization) {
+    return res.status(404).json({ error: 'Organization not found' });
+  }
+
+  res.json({ success: true, organization });
+});
+
+// PATCH /api/organizations/:orgId
+app.patch('/api/organizations/:orgId', requireAuth, validate(UpdateOrganizationSchema), async (req: AuthRequest, res: Response) => {
+  const orgId = req.params.orgId as string;
+  const { name } = req.body;
+
+  if (!await isManager(req.user!.id, orgId)) {
+    return res.status(403).json({ error: 'Forbidden - Not a manager' });
+  }
+
+  // Check if another organization with this name already exists
+  const existingOrg = await prisma.organization.findFirst({
+    where: { 
+      name,
+      id: { not: orgId }
+    }
+  });
+
+  if (existingOrg) {
+    return res.status(400).json({ error: 'Organization with this name already exists' });
+  }
+
+  await prisma.organization.update({
+    where: { id: orgId },
+    data: { name }
+  });
+
+  res.json({ success: true, message: 'Organization updated successfully' });
+});
+
+// DELETE /api/organizations/:orgId
+app.delete('/api/organizations/:orgId', requireAuth, async (req: AuthRequest, res: Response) => {
+  const orgId = req.params.orgId as string;
+
+  if (!await isManager(req.user!.id, orgId)) {
+    return res.status(403).json({ error: 'Forbidden - Not a manager' });
+  }
+
+  // Delete organization (cascade will handle related records)
+  await prisma.organization.delete({
+    where: { id: orgId }
+  });
+
+  res.json({ success: true, message: 'Organization deleted successfully' });
 });
 
 // GET /api/pitches

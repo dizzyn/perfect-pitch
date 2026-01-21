@@ -31,6 +31,14 @@ export const OrganizationResponseSchema = z.object({
   name: z.string(),
 });
 
+export const CreateOrganizationSchema = z.object({
+  name: z.string().min(1).openapi({ example: 'Abbey Road Studios', description: 'Organization name' }),
+});
+
+export const UpdateOrganizationSchema = z.object({
+  name: z.string().min(1).openapi({ example: 'Abbey Road Studios', description: 'Organization name' }),
+});
+
 export const SongSchema = z.object({
   title: z.string().min(1).openapi({ example: 'Bohemian Rhapsody', description: 'Song title' }),
   url: z.string().url().openapi({ example: 'https://cdn.example.com/song.mp3' }),
@@ -327,6 +335,97 @@ registry.registerPath({
       success: z.boolean(),
       organizations: z.array(OrganizationResponseSchema)
     })),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/organizations',
+  summary: 'Create a new organization',
+  description: 'Managers can create a new organization and are automatically assigned to it.',
+  tags: ['Organization Management'],
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: CreateOrganizationSchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: successResponseWithData('Organization created successfully', z.object({
+      success: z.boolean(),
+      organizationId: z.string(),
+      message: z.string()
+    })),
+    401: { description: 'Unauthorized' },
+    400: { description: 'Invalid input' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/organizations/{orgId}',
+  summary: 'Get organization details',
+  description: 'Get details of a specific organization.',
+  tags: ['Organization Management'],
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ orgId: z.string() }),
+  },
+  responses: {
+    200: successResponseWithData('Organization retrieved successfully', z.object({
+      success: z.boolean(),
+      organization: OrganizationResponseSchema
+    })),
+    401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden - Not a manager' },
+    404: { description: 'Organization not found' },
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/organizations/{orgId}',
+  summary: 'Update organization',
+  description: 'Manager can update organization details.',
+  tags: ['Organization Management'],
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ orgId: z.string() }),
+    body: {
+      content: {
+        'application/json': {
+          schema: UpdateOrganizationSchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: successResponse('Organization updated successfully'),
+    401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden - Not a manager' },
+    404: { description: 'Organization not found' },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/organizations/{orgId}',
+  summary: 'Delete organization',
+  description: 'Manager can delete their organization.',
+  tags: ['Organization Management'],
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ orgId: z.string() }),
+  },
+  responses: {
+    200: successResponse('Organization deleted successfully'),
+    401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden - Not a manager' },
+    404: { description: 'Organization not found' },
   },
 });
 

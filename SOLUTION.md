@@ -2,7 +2,7 @@
 
 ## Approach
 
-The goal was to build a backend API for a song-sharing platform connecting artist managers with songwriters. I approached this using Prisma 6 and Schema-Based Contracts (Zod). I decided to exclude the highest level management (creating corporations and their first users) from the application - this belongs to a B2B process. This app covers just the operational management. The second key decision was to create a universal user model that can be a songwriter, artist, and even manager. All users can be invited to their roles. The goal of this approach is to reflect the reality of the music industry, where it's common for people who manage companies to also produce music and/or write songs.
+The goal was to build a backend API for a song-sharing platform connecting artist managers with songwriters. I approached this using Prisma 6 and Schema-Based Contracts (Zod). The key decision was to create a universal user model that can be a songwriter, artist, and even manager. Managers have full CRUD operations for organizations and are automatically assigned when they create one. Additional users can be invited to their roles. The goal of this approach is to reflect the reality of the music industry, where it's common for people who manage companies to also produce music and/or write songs.
 
 ## Database Design
 
@@ -70,7 +70,7 @@ Pitch
 | URL-based song storage | Simpler implementation, but requires separate CDN setup |
 | Invitation system vs direct linking | More complex, but models real workflows better |
 | No email verification | Faster development, but less secure for production |
-| Organization creation via seed only | Simplifies API scope, but limits self-service |
+| Any user can create organizations | Flexible self-service, but may need moderation in production |
 | Single database for all roles | Flexible, but requires careful query design |
 
 ## What I Would Add With More Time
