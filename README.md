@@ -318,7 +318,7 @@ Full interactive documentation available at `http://localhost:3000/docs`
 
 1. **File uploads**: Songs are uploaded to a CDN by the client. The API only stores the resulting URL, not the file itself.
 
-2. **Organization creation**: Managers can create organizations with full CRUD operations (Create, Read, Update, Delete) and are automatically assigned to them. The first user must be created externally via registration.
+2. **Organization creation**: Managers can create organizations with full CRUD operations (Create, Read, Update, Delete) and are automatically assigned to them. **The first manager must be created externally**.
 
 3. **Authentication**: Minimal implementation using email/password. Production would need password reset, SSO, email verification, etc.
 
