@@ -5,10 +5,6 @@ A backend API for a song-sharing platform that connects artist managers with son
 ## Quick Start
 
 ```bash
-# Clone the repository
-git clone <repo-url>
-cd perfect-pitch
-
 # Copy environment file
 cp .env.example .env
 
@@ -43,46 +39,6 @@ After startup, a test user and organization are seeded:
 | `pnpm db:studio` | Open Prisma Studio |
 | `pnpm db:reset` | Reset database |
 | `pnpm type-check` | Run TypeScript type checking |
-
-## API Endpoints
-
-### Authentication
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/sign-up/email` | Register new user |
-| POST | `/api/auth/sign-in/email` | Sign in |
-| POST | `/api/auth/sign-out` | Sign out |
-| POST | `/api/auth/change-password` | Change password |
-
-### User Management
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/users/invitations` | List user's invitations |
-| POST | `/api/users/invitations/:id/respond` | Accept/reject invitation |
-| GET | `/api/users/organizations` | List user's organizations |
-| GET | `/api/users/pitches` | List pitches for user |
-| POST | `/api/users/songs` | Upload a song (songwriter) |
-
-### Organization Management (Manager only)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/organizations/:orgId/songwriters` | Invite user to org |
-| DELETE | `/api/organizations/:orgId/songwriters/:userId` | Remove songwriter |
-| POST | `/api/organizations/:orgId/artists` | Add artist |
-| PATCH | `/api/organizations/:orgId/artists/:userId` | Edit artist |
-| DELETE | `/api/organizations/:orgId/artists/:userId` | Remove artist |
-| POST | `/api/organizations/:orgId/managers` | Add manager |
-| DELETE | `/api/organizations/:orgId/managers/:userId` | Remove manager |
-| GET | `/api/organizations/:orgId/users` | List org users |
-| GET | `/api/organizations/:orgId/songs` | List org songs |
-| DELETE | `/api/organizations/:orgId/songs/:songId` | Remove song |
-| POST | `/api/organizations/:orgId/pitches` | Create pitch |
-| GET | `/api/organizations/:orgId/pitches` | List pitches |
-| PATCH | `/api/organizations/:orgId/pitches/:pitchId` | Edit pitch |
-| DELETE | `/api/organizations/:orgId/pitches/:pitchId` | Delete pitch |
 
 ## Example Requests (cURL)
 
@@ -130,7 +86,7 @@ curl -X GET http://localhost:3000/api/users/organizations \
 Replace `{orgId}` with the `organizationId` from step 2.
 
 ```bash
-curl -X POST http://localhost:3000/api/organizations/{orgId}/songwriters \
+curl -X POST http://localhost:3000/api/organizations/{orgId}/invitations \
   -H "Content-Type: application/json" \
   -b manager-cookies.txt \
   -d '{
@@ -142,7 +98,7 @@ curl -X POST http://localhost:3000/api/organizations/{orgId}/songwriters \
 ### 4. Invite an Artist
 
 ```bash
-curl -X POST http://localhost:3000/api/organizations/{orgId}/songwriters \
+curl -X POST http://localhost:3000/api/organizations/{orgId}/invitations \
   -H "Content-Type: application/json" \
   -b manager-cookies.txt \
   -d '{

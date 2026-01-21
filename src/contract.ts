@@ -26,9 +26,26 @@ export const SignInSchema = registry.register(
 
 // --- SCHEMAS ---
 
+export const OrganizationResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+
 export const SongSchema = z.object({
   title: z.string().min(1).openapi({ example: 'Bohemian Rhapsody', description: 'Song title' }),
   url: z.string().url().openapi({ example: 'https://cdn.example.com/song.mp3' }),
+});
+
+export const CreateSongSchema = z.object({
+  title: z.string().min(1).openapi({ example: 'Bohemian Rhapsody', description: 'Song title' }),
+  url: z.string().url().openapi({ example: 'https://cdn.example.com/song.mp3', description: 'Song URL' }),
+  authorId: z.string().openapi({ example: 'cuid123', description: 'Author (songwriter) user ID' }),
+});
+
+export const EditSongSchema = z.object({
+  title: z.string().min(1).optional().openapi({ example: 'Bohemian Rhapsody', description: 'Song title' }),
+  url: z.string().url().optional().openapi({ example: 'https://cdn.example.com/song.mp3', description: 'Song URL' }),
+  authorId: z.string().optional().openapi({ example: 'cuid123', description: 'Author (songwriter) user ID' }),
 });
 
 export const InviteUserSchema = z.object({
@@ -37,10 +54,16 @@ export const InviteUserSchema = z.object({
   profession: z.string().optional().openapi({ example: 'Guitarist', description: 'Profession (required only for artist role)' }),
 });
 
-export const RemoveSongwriterSchema = z.object({
-  userId: z.string().openapi({ example: 'cuid123', description: 'Songwriter ID' }),
+// Songwriter schemas
+export const AddSongwriterSchema = z.object({
+  email: z.string().email().openapi({ example: 'songwriter@example.com', description: 'Songwriter email' }),
 });
 
+export const EditSongwriterSchema = z.object({
+  email: z.string().email().optional().openapi({ example: 'newsongwriter@example.com', description: 'Updated songwriter email' }),
+});
+
+// Artist schemas
 export const AddArtistSchema = z.object({
   email: z.string().email().openapi({ example: 'artist@example.com', description: 'Artist email' }),
   profession: z.string().min(1).openapi({ example: 'Guitarist', description: 'Artist profession' }),
@@ -50,39 +73,13 @@ export const EditArtistSchema = z.object({
   profession: z.string().min(1).openapi({ example: 'Vocalist', description: 'New artist profession' }),
 });
 
-export const RemoveArtistSchema = z.object({
-  userId: z.string().openapi({ example: 'cuid123', description: 'Artist ID' }),
-});
-
+// Manager schemas
 export const AddManagerSchema = z.object({
   email: z.string().email().openapi({ example: 'manager@example.com', description: 'Manager email' }),
 });
 
-export const RemoveManagerSchema = z.object({
-  userId: z.string().openapi({ example: 'cuid123', description: 'Manager ID' }),
-});
-
-export const ListUsersQuerySchema = z.object({
-  role: z.enum(['all', 'manager', 'artist', 'songwriter']).optional().openapi({ 
-    example: 'all', 
-    description: 'Filter by role' 
-  }),
-  email: z.string().optional().openapi({ 
-    example: 'user@example.com', 
-    description: 'Filter by email (partial match)' 
-  }),
-  name: z.string().optional().openapi({ 
-    example: 'John', 
-    description: 'Filter by name (partial match)' 
-  }),
-  sortBy: z.enum(['email', 'name']).optional().openapi({ 
-    example: 'name', 
-    description: 'Sort by email or name' 
-  }),
-  sortOrder: z.enum(['asc', 'desc']).optional().default('asc').openapi({ 
-    example: 'asc', 
-    description: 'Sort direction' 
-  }),
+export const EditManagerSchema = z.object({
+  email: z.string().email().optional().openapi({ example: 'newmanager@example.com', description: 'Updated manager email' }),
 });
 
 export const RespondToInvitationSchema = z.object({
@@ -197,6 +194,25 @@ export const UserResponseSchema = z.object({
   profession: z.string().optional().openapi({ description: 'Profession (only for artists)' }),
 });
 
+export const SongwriterResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+});
+
+export const ArtistResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  profession: z.string(),
+});
+
+export const ManagerResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+});
+
 // --- FACTORY FUNCTIONS ---
 
 const bearerAuth = registry.registerComponent('securitySchemes', 'bearerAuth', {
@@ -249,6 +265,8 @@ const registerOrgEndpoint = (config: {
     params = z.object({ orgId: z.string(), pitchId: z.string() });
   } else if (config.path.includes('{songId}')) {
     params = z.object({ orgId: z.string(), songId: z.string() });
+  } else if (config.path.includes('{invitationId}')) {
+    params = z.object({ orgId: z.string(), invitationId: z.string() });
   } else if (config.hasUserId) {
     params = z.object({ orgId: z.string(), userId: z.string() });
   } else {
@@ -295,6 +313,36 @@ const registerOrgEndpoint = (config: {
 };
 
 // --- ENDPOINT REGISTRATION ---
+
+// --- PUBLIC ENDPOINTS ---
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/organizations',
+  summary: 'List all organizations',
+  description: 'Public endpoint to list all organizations.',
+  tags: ['Public'],
+  responses: {
+    200: successResponseWithData('Organizations retrieved successfully', z.object({
+      success: z.boolean(),
+      organizations: z.array(OrganizationResponseSchema)
+    })),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/pitches',
+  summary: 'List all pitches',
+  description: 'Public endpoint to list all pitches.',
+  tags: ['Public'],
+  responses: {
+    200: successResponseWithData('Pitches retrieved successfully', z.object({
+      success: z.boolean(),
+      pitches: z.array(PitchResponseSchema)
+    })),
+  },
+});
 
 // Auth endpoints
 registry.registerPath({
@@ -379,16 +427,179 @@ registry.registerPath({
   },
 });
 
+// --- USER INTERACTIONS ---
 
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/invitations',
+  summary: 'List user invitations',
+  description: 'User can view list of their invitations to organizations.',
+  tags: ['User interactions'],
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: successResponseWithData('Invitations retrieved successfully', z.object({
+      success: z.boolean(),
+      invitations: z.array(InvitationResponseSchema)
+    })),
+    401: { description: 'Unauthorized' },
+  },
+});
 
-// User invitation management
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/invitations/{invitationId}/respond',
+  summary: 'Accept or reject invitation',
+  description: 'User can accept or reject invitation to organization. Only user with matching email can respond to invitation.',
+  tags: ['User interactions'],
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    params: z.object({ invitationId: z.string() }),
+    body: {
+      content: {
+        'application/json': {
+          schema: RespondToInvitationSchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: successResponse('Invitation response processed successfully'),
+    401: { description: 'Unauthorized' },
+    403: { description: 'Forbidden - This invitation is not for you' },
+    404: { description: 'Invitation not found' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/organizations',
+  summary: 'List user organizations and roles',
+  description: 'User can view list of all organizations where they have a role, including information about their roles.',
+  tags: ['User interactions'],
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: successResponseWithData('Organizations retrieved successfully', z.object({
+      success: z.boolean(),
+      organizations: z.array(UserOrganizationRoleSchema)
+    })),
+    401: { description: 'Unauthorized' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/pitches',
+  summary: 'List pitches where user is target artist or song author',
+  description: 'User can view all pitches where they are listed as target artist or where they are the author of the pitched song.',
+  tags: ['User interactions'],
+  security: [{ [bearerAuth.name]: [] }],
+  responses: {
+    200: successResponseWithData('Pitches retrieved successfully', z.object({
+      success: z.boolean(),
+      pitches: z.array(PitchResponseSchema)
+    })),
+    401: { description: 'Unauthorized' },
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/songs',
+  summary: 'Upload a new song',
+  description: 'Songwriter can upload new song to organization.',
+  tags: ['User interactions'],
+  security: [{ [bearerAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: SongSchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: successResponseWithData('Song created successfully', z.object({ success: z.boolean(), id: z.string() })),
+    401: { description: 'Unauthorized' },
+  },
+});
+
+// --- ORGANIZATION MANAGEMENT ---
+
+// Invitation management
 registerOrgEndpoint({
   method: 'post',
-  path: '/api/organizations/{orgId}/songwriters',
+  path: '/api/organizations/{orgId}/invitations',
   summary: 'Invite user to organization',
   description: 'Manager can invite any user (registered or unknown) to their organization with a specified role (manager, songwriter, artist). For artist role, profession can be optionally specified.',
   bodySchema: InviteUserSchema,
   successDescription: 'User invited successfully',
+});
+
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/invitations',
+  summary: 'List organization invitations',
+  description: 'Manager can view all pending invitations for their organization.',
+  successDescription: 'Invitations list retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    invitations: z.array(InvitationResponseSchema) 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'delete',
+  path: '/api/organizations/{orgId}/invitations/{invitationId}',
+  summary: 'Delete invitation',
+  description: 'Manager can delete a pending invitation.',
+  hasUserId: true,
+  successDescription: 'Invitation deleted successfully',
+});
+
+// Songwriter management
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/songwriters',
+  summary: 'List organization songwriters',
+  description: 'Manager can view list of songwriters in their organization.',
+  successDescription: 'Songwriters list retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    songwriters: z.array(SongwriterResponseSchema) 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/songwriters/{userId}',
+  summary: 'Get songwriter details',
+  description: 'Manager can view details of a specific songwriter in their organization.',
+  hasUserId: true,
+  successDescription: 'Songwriter details retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    songwriter: SongwriterResponseSchema 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'post',
+  path: '/api/organizations/{orgId}/songwriters',
+  summary: 'Add songwriter to organization',
+  description: 'Manager can add songwriter to organization.',
+  bodySchema: AddSongwriterSchema,
+  successDescription: 'Songwriter added successfully',
+});
+
+registerOrgEndpoint({
+  method: 'patch',
+  path: '/api/organizations/{orgId}/songwriters/{userId}',
+  summary: 'Edit songwriter',
+  description: 'Manager can edit songwriter details.',
+  bodySchema: EditSongwriterSchema,
+  hasUserId: true,
+  successDescription: 'Songwriter updated successfully',
 });
 
 registerOrgEndpoint({
@@ -401,6 +612,31 @@ registerOrgEndpoint({
 });
 
 // Artist management
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/artists',
+  summary: 'List organization artists',
+  description: 'Manager can view list of artists in their organization.',
+  successDescription: 'Artists list retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    artists: z.array(ArtistResponseSchema) 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/artists/{userId}',
+  summary: 'Get artist details',
+  description: 'Manager can view details of a specific artist in their organization.',
+  hasUserId: true,
+  successDescription: 'Artist details retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    artist: ArtistResponseSchema 
+  }),
+});
+
 registerOrgEndpoint({
   method: 'post',
   path: '/api/organizations/{orgId}/artists',
@@ -431,12 +667,47 @@ registerOrgEndpoint({
 
 // Manager management
 registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/managers',
+  summary: 'List organization managers',
+  description: 'Manager can view list of managers in their organization.',
+  successDescription: 'Managers list retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    managers: z.array(ManagerResponseSchema) 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/managers/{userId}',
+  summary: 'Get manager details',
+  description: 'Manager can view details of a specific manager in their organization.',
+  hasUserId: true,
+  successDescription: 'Manager details retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    manager: ManagerResponseSchema 
+  }),
+});
+
+registerOrgEndpoint({
   method: 'post',
   path: '/api/organizations/{orgId}/managers',
   summary: 'Add manager to organization',
   description: 'Manager can add another manager to organization.',
   bodySchema: AddManagerSchema,
   successDescription: 'Manager added successfully',
+});
+
+registerOrgEndpoint({
+  method: 'patch',
+  path: '/api/organizations/{orgId}/managers/{userId}',
+  summary: 'Edit manager',
+  description: 'Manager can edit manager details.',
+  bodySchema: EditManagerSchema,
+  hasUserId: true,
+  successDescription: 'Manager updated successfully',
 });
 
 registerOrgEndpoint({
@@ -448,21 +719,7 @@ registerOrgEndpoint({
   successDescription: 'Manager removed successfully',
 });
 
-// Users list
-registerOrgEndpoint({
-  method: 'get',
-  path: '/api/organizations/{orgId}/users',
-  summary: 'List organization users',
-  description: 'Manager can view list of users in their organization with filtering and sorting.',
-  querySchema: ListUsersQuerySchema,
-  successDescription: 'Users list retrieved successfully',
-  responseSchema: z.object({ 
-    success: z.boolean(), 
-    users: z.array(UserResponseSchema) 
-  }),
-});
-
-// Songs management
+// Song management
 registerOrgEndpoint({
   method: 'get',
   path: '/api/organizations/{orgId}/songs',
@@ -477,6 +734,42 @@ registerOrgEndpoint({
 });
 
 registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/songs/{songId}',
+  summary: 'Get song details',
+  description: 'Manager can view details of a specific song in their organization.',
+  hasUserId: true,
+  successDescription: 'Song details retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    song: SongResponseSchema 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'post',
+  path: '/api/organizations/{orgId}/songs',
+  summary: 'Create a song',
+  description: 'Manager can create a new song in their organization.',
+  bodySchema: CreateSongSchema,
+  successDescription: 'Song created successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    songId: z.string() 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'patch',
+  path: '/api/organizations/{orgId}/songs/{songId}',
+  summary: 'Edit a song',
+  description: 'Manager can edit song details.',
+  bodySchema: EditSongSchema,
+  hasUserId: true,
+  successDescription: 'Song updated successfully',
+});
+
+registerOrgEndpoint({
   method: 'delete',
   path: '/api/organizations/{orgId}/songs/{songId}',
   summary: 'Remove song from organization',
@@ -487,6 +780,31 @@ registerOrgEndpoint({
 
 // Pitch management
 registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/pitches',
+  summary: 'List organization pitches',
+  description: 'Manager can view all pitches in their organization.',
+  successDescription: 'Pitches list retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    pitches: z.array(PitchDetailResponseSchema) 
+  }),
+});
+
+registerOrgEndpoint({
+  method: 'get',
+  path: '/api/organizations/{orgId}/pitches/{pitchId}',
+  summary: 'Get pitch details',
+  description: 'Manager can view details of a specific pitch.',
+  hasUserId: true,
+  successDescription: 'Pitch details retrieved successfully',
+  responseSchema: z.object({ 
+    success: z.boolean(), 
+    pitch: PitchDetailResponseSchema 
+  }),
+});
+
+registerOrgEndpoint({
   method: 'post',
   path: '/api/organizations/{orgId}/pitches',
   summary: 'Create a pitch',
@@ -496,18 +814,6 @@ registerOrgEndpoint({
   responseSchema: z.object({ 
     success: z.boolean(), 
     pitchId: z.string() 
-  }),
-});
-
-registerOrgEndpoint({
-  method: 'get',
-  path: '/api/organizations/{orgId}/pitches',
-  summary: 'List organization pitches',
-  description: 'Manager can view all pitches in their organization.',
-  successDescription: 'Pitches list retrieved successfully',
-  responseSchema: z.object({ 
-    success: z.boolean(), 
-    pitches: z.array(PitchDetailResponseSchema) 
   }),
 });
 
@@ -528,101 +834,4 @@ registerOrgEndpoint({
   description: 'Manager can delete pitch.',
   hasUserId: true,
   successDescription: 'Pitch deleted successfully',
-});
-
-// --- USER MANAGEMENT ---
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/users/invitations',
-  summary: 'List user invitations',
-  description: 'User can view list of their invitations to organizations.',
-  tags: ['User Management'],
-  security: [{ [bearerAuth.name]: [] }],
-  responses: {
-    200: successResponseWithData('Invitations retrieved successfully', z.object({
-      success: z.boolean(),
-      invitations: z.array(InvitationResponseSchema)
-    })),
-    401: { description: 'Unauthorized' },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/users/invitations/{invitationId}/respond',
-  summary: 'Accept or reject invitation',
-  description: 'User can accept or reject invitation to organization. Only user with matching email can respond to invitation.',
-  tags: ['User Management'],
-  security: [{ [bearerAuth.name]: [] }],
-  request: {
-    params: z.object({ invitationId: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: RespondToInvitationSchema,
-        },
-      },
-    },
-  },
-  responses: {
-    200: successResponse('Invitation response processed successfully'),
-    401: { description: 'Unauthorized' },
-    403: { description: 'Forbidden - This invitation is not for you' },
-    404: { description: 'Invitation not found' },
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/users/organizations',
-  summary: 'List user organizations and roles',
-  description: 'User can view list of all organizations where they have a role, including information about their roles.',
-  tags: ['User Management'],
-  security: [{ [bearerAuth.name]: [] }],
-  responses: {
-    200: successResponseWithData('Organizations retrieved successfully', z.object({
-      success: z.boolean(),
-      organizations: z.array(UserOrganizationRoleSchema)
-    })),
-    401: { description: 'Unauthorized' },
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/users/pitches',
-  summary: 'List pitches where user is target artist or song author',
-  description: 'User can view all pitches where they are listed as target artist or where they are the author of the pitched song.',
-  tags: ['User Management'],
-  security: [{ [bearerAuth.name]: [] }],
-  responses: {
-    200: successResponseWithData('Pitches retrieved successfully', z.object({
-      success: z.boolean(),
-      pitches: z.array(PitchResponseSchema)
-    })),
-    401: { description: 'Unauthorized' },
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/users/songs',
-  summary: 'Upload a new song',
-  description: 'Songwriter can upload new song to organization.',
-  tags: ['User Management'],
-  security: [{ [bearerAuth.name]: [] }],
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: SongSchema,
-        },
-      },
-    },
-  },
-  responses: {
-    200: successResponseWithData('Song created successfully', z.object({ success: z.boolean(), id: z.string() })),
-    401: { description: 'Unauthorized' },
-  },
 });

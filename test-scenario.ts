@@ -112,14 +112,14 @@ async function main() {
   // Step 3: Manager invites songwriter and artist
   await step(3, 'Manager invites songwriter and artist', async () => {
     // Invite songwriter
-    const songwriterRes = await request('POST', `/api/organizations/${orgId}/songwriters`, {
+    const songwriterRes = await request('POST', `/api/organizations/${orgId}/invitations`, {
       email: songwriter.email,
       role: 'songwriter',
     }, manager.token);
     if (songwriterRes.status !== 200) throw new Error(`Invite songwriter failed: ${JSON.stringify(songwriterRes.data)}`);
 
     // Invite artist
-    const artistRes = await request('POST', `/api/organizations/${orgId}/songwriters`, {
+    const artistRes = await request('POST', `/api/organizations/${orgId}/invitations`, {
       email: artist.email,
       role: 'artist',
       profession: 'Vocalist',
@@ -179,8 +179,11 @@ async function main() {
     const songsRes = await request('GET', `/api/organizations/${orgId}/songs`, undefined, manager.token);
     if (songsRes.status !== 200) throw new Error(`List songs failed: ${JSON.stringify(songsRes.data)}`);
 
-    const usersRes = await request('GET', `/api/organizations/${orgId}/users`, undefined, manager.token);
-    if (usersRes.status !== 200) throw new Error(`List users failed: ${JSON.stringify(usersRes.data)}`);
+    const songwritersRes = await request('GET', `/api/organizations/${orgId}/songwriters`, undefined, manager.token);
+    if (songwritersRes.status !== 200) throw new Error(`List songwriters failed: ${JSON.stringify(songwritersRes.data)}`);
+
+    const artistsRes = await request('GET', `/api/organizations/${orgId}/artists`, undefined, manager.token);
+    if (artistsRes.status !== 200) throw new Error(`List artists failed: ${JSON.stringify(artistsRes.data)}`);
   });
 
   // Step 8: Manager creates a pitch

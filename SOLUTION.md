@@ -2,17 +2,7 @@
 
 ## Approach
 
-The goal was to build a backend API for a song-sharing platform connecting artist managers with songwriters. I approached this by:
-
-1. **Understanding the domain** - Managers oversee organizations, songwriters create songs, and managers create pitches to share songs with target artists.
-2. **Designing flexible data models** - Rather than rigid role assignments, I created a system where users can have multiple roles across multiple organizations 🎸.
-3. **Building an invitation system** - Enables managers to invite users (even unregistered ones) to join their organizations.
-
-## AI Usage
-
-- **Kiro**/**Claude** was used extensively for code generation, API design discussions, and debugging.
-- **What worked well**: Generating boilerplate code, Prisma schema design, Express route handlers, and Zod validation schemas.
-- **What didn't work well**: Prisma 7 new API and Better-auth integration required manual debugging due to specific configuration requirements.
+The goal was to build a backend API for a song-sharing platform connecting artist managers with songwriters. I approached this using Prisma 6 and Schema-Based Contracts (Zod). I decided to exclude the highest level management (creating corporations and their first users) from the application - this belongs to a B2B process. This app covers just the operational management. The second key decision was to create a universal user model that can be a songwriter, artist, and even manager. All users can be invited to their roles. The goal of this approach is to reflect the reality of the music industry, where it's common for people who manage companies to also produce music and/or write songs.
 
 ## Database Design
 
@@ -37,6 +27,8 @@ The goal was to build a backend API for a song-sharing platform connecting artis
    - Client handles file upload to CDN
    - API receives the CDN URL for storage
    - This is more scalable and follows modern practices
+
+5. **CUIDs**: Perfect for scenarios requiring unique IDs that are shorter than UUIDs but still resistant to collisions, such as in web applications or distributed systems.
 
 ### Schema Relationships
 
@@ -74,7 +66,7 @@ Pitch
 
 | Decision | Trade-off |
 |----------|-----------|
-| Prisma v6 instead of the v7 | Simpler implementation, traditional |
+| Prisma v6 instead of v7 | Simpler implementation, traditional approach |
 | URL-based song storage | Simpler implementation, but requires separate CDN setup |
 | Invitation system vs direct linking | More complex, but models real workflows better |
 | No email verification | Faster development, but less secure for production |
@@ -83,7 +75,7 @@ Pitch
 
 ## What I Would Add With More Time
 
-1. **Deep Pitch workflow** - Draft -> Contract -> Production -> Publication
+1. **Deep Pitch Workflow** - Draft → Contract → Production → Publication
 2. **Audio Metadata Extraction** - Parse duration, bitrate, format from uploaded files
 3. **Email Notifications** - Send actual invitation emails
 4. **Pagination** - For listing endpoints with large datasets
@@ -92,11 +84,8 @@ Pitch
 7. **Rate Limiting** - Protect API from abuse
 8. **Automated Tests** - Unit and integration tests
 
-## Challenges
+## AI Usage
 
-1. **better-auth Integration**: The library's Prisma adapter required specific schema fields. Solved by carefully following their documentation and ensuring all required fields were present.
-
-2. **Role-based Access Control**: Determining which endpoints each role should access. Solved by creating middleware that checks organization membership.
-
-3. **Invitation Matching**: Handling invitations for users who haven't registered yet. Solved by storing invitations by email and matching on login.
+- **Kiro** was used extensively for code generation
+- **Claude** for testing and debugging
 
